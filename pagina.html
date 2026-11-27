@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Reservas — Arquitectura Híbrida Cloud</title>
+  <style>
+    :root {
+      --bg: #fdf8fa;
+      --card: #ffffff;
+      --border: #edd7e0;
+      --text: #2a2226;
+      --muted: #6c5d64;
+      --accent: #d96b94;
+      --accent-soft: #fcebf1;
+      --sql: #1d4ed8;
+      --sql-bg: #eff6ff;
+      --nosql: #b45309;
+      --nosql-bg: #fffbeb;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.45; }
+    .container { max-width: 1240px; margin: 0 auto; }
+
+    /* PANTALLA DE LOGIN */
+    .login-wrapper {
+      max-width: 440px;
+      margin: 48px auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px;
+    }
+
+    .login-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 16px 0;
+    }
+
+    .tab-btn {
+      background: #f5e8ee;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .demo-accounts {
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: #faf6f8;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    header, .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1.05rem; margin-bottom: 10px; }
+    h3 { font-size: 0.92rem; margin: 14px 0 8px; }
+    p.sub { font-size: 0.86rem; color: var(--muted); }
+
+    .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+    .badge-sql { background: var(--sql-bg); color: var(--sql); }
+    .badge-nosql { background: var(--nosql-bg); color: var(--nosql); }
+    .badge-role { background: var(--accent-soft); color: var(--accent); }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .field { margin-bottom: 10px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 3px; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.86rem;
+      background: #fff;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.84rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.btn-sm { padding: 4px 8px; font-size: 0.76rem; }
+    button.btn-sec { background: #f3e6ec; color: var(--text); }
+    button.btn-del { background: var(--danger); color: #fff; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.81rem; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 7px 8px; text-align: left; }
+    th { font-weight: bold; background: transparent; }
+
+    .json-box {
+      background: #faf6f8;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: Consolas, monospace;
+      font-size: 0.79rem;
+      white-space: pre-wrap;
+      margin-top: 8px;
+    }
+
+    .log-item {
+      border-left: 3px solid var(--accent);
+      background: #faf6f8;
+      padding: 7px 10px;
+      margin-bottom: 7px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.81rem;
+    }
+    .log-item small { display: block; color: var(--muted); }
+
+    .target-banner {
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      font-size: 0.84rem;
+    }
+
+    .auth-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px;
+      background: var(--text); color: #fff;
+      padding: 10px 15px; border-radius: 8px;
+      font-size: 0.84rem; display: none; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================================= -->
+  <!-- PANTALLA 1: INICIO DE SESIÓN Y REGISTRO (CONTROL DE ROLES)              -->
+  <!-- ======================================================================= -->
+  <div id="vistaLogin" class="login-wrapper">
+    <h1>Sistema de Reservas Cloud</h1>
+    <p class="sub">Acceso autenticado con control de roles (Cliente / Administrador)</p>
+
+    <div class="login-tabs">
+      <button type="button" class="tab-btn active" id="tabIngresar" onclick="cambiarModoAuth('login')">Iniciar Sesión</button>
+      <button type="button" class="tab-btn" id="tabRegistrar" onclick="cambiarModoAuth('registro')">Crear Cuenta</button>
+    </div>
+
+    <form id="formLogin" onsubmit="procesarLogin(event)">
+      <div class="field">
+        <label for="loginEmail">Correo electrónico registrado</label>
+        <input type="email" id="loginEmail" placeholder="ejemplo@correo.com" required />
+      </div>
+      <div class="field">
+        <label for="loginPass">Contraseña</label>
+        <input type="password" id="loginPass" placeholder="••••••••" required />
+      </div>
+      <button type="submit" id="btnLogin" style="width:100%;">Entrar al Sistema</button>
+
+      <div class="demo-accounts">
+        <strong>Cuentas registradas en Supabase:</strong><br />
+        • Admin: <code>admin@reservas.com</code><br />
+        • Cliente: <code>carlos@cliente.com</code><br />
+        <em>(Si creas una cuenta nueva, se asigna automáticamente como Cliente).</em>
+      </div>
+    </form>
+
+    <form id="formRegistro" class="hidden" onsubmit="procesarRegistro(event)">
+      <div class="field">
+        <label for="regNombre">Nombre completo</label>
+        <input type="text" id="regNombre" placeholder="Tu nombre completo" required />
+      </div>
+      <div class="field">
+        <label for="regEmail">Correo electrónico</label>
+        <input type="email" id="regEmail" placeholder="nuevo@cliente.com" required />
+      </div>
+      <div class="field">
+        <label for="regTelefono">Teléfono</label>
+        <input type="text" id="regTelefono" placeholder="7721000000" required />
+      </div>
+      <div class="field">
+        <label for="regPass">Contraseña</label>
+        <input type="password" id="regPass" placeholder="Crea una contraseña" required />
+      </div>
+      <button type="submit" id="btnRegistro" style="width:100%;">Registrarme como Cliente</button>
+    </form>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- PANTALLA 2: PANEL PRINCIPAL HÍBRIDO (SQL + NOSQL)                       -->
+  <!-- ======================================================================= -->
+  <div id="vistaSistema" class="container hidden">
+    <header>
+      <div>
+        <h1>Sistema de Reservas — Arquitectura Híbrida Cloud</h1>
+        <p class="sub" id="infoUsuarioHeader">Conectado</p>
+      </div>
+
+      <div class="auth-bar">
+        <span class="badge badge-role" id="rolActivoBadge">Rol</span>
+        <button class="btn-sec" onclick="cargarTodo()">Sincronizar</button>
+        <button class="btn-del" onclick="cerrarSesion()">Cerrar Sesión</button>
+      </div>
+    </header>
+
+    <!-- SECCIÓN EXCLUSIVA PARA ADMINISTRADOR (rol_id = 1) -->
+    <section class="card hidden" id="panelAdmin">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Panel de Administrador (Gestión Global y Selección de Cliente)</h2>
+        <span class="badge badge-sql">Acceso exclusivo: Administrador</span>
+      </div>
+
+      <!-- SELECTOR DE CLIENTE PARA EL ADMINISTRADOR -->
+      <div class="row" style="grid-template-columns: 1fr; margin-bottom: 14px; background: var(--accent-soft); padding: 12px; border-radius: 10px;">
+        <div>
+          <label for="adminClienteSelect" style="font-weight:bold; color: var(--text);">
+            Cliente seleccionado para gestionar reservas y preferencias (usuario_id):
+          </label>
+          <select id="adminClienteSelect" onchange="cambiarClienteObjetivo()"></select>
+        </div>
+      </div>
+
+      <h3>Dar de Alta Nuevo Espacio (Tabla: espacios)</h3>
+      <form onsubmit="crearEspacioAdmin(event)" class="row" style="grid-template-columns: 1fr 1.5fr 0.8fr 1fr auto; align-items:end;">
+        <div>
+          <label>Código Único</label>
+          <input type="text" id="nuevoCodigo" placeholder="HAB-305" required />
+        </div>
+        <div>
+          <label>Nombre del Espacio</label>
+          <input type="text" id="nuevoNombreEspacio" placeholder="Suite Junior" required />
+        </div>
+        <div>
+          <label>Capacidad</label>
+          <input type="number" id="nuevaCapacidad" value="2" min="1" required />
+        </div>
+        <div>
+          <label>Precio / Noche</label>
+          <input type="number" id="nuevoPrecio" value="950" min="0" required />
+        </div>
+        <button type="submit" id="btnCrearEspacio">+ Agregar Espacio</button>
+      </form>
+    </section>
+
+    <div class="grid">
+      <!-- MOTOR 1: SUPABASE REST API -->
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h2>Supabase — Base Relacional (5 Tablas)</h2>
+          <span class="badge badge-sql">API REST PostgreSQL</span>
+        </div>
+
+        <div class="target-banner" id="bannerUsuarioDestino"></div>
+
+        <h3>1. Crear Reserva y Pago (CRUD: Create)</h3>
+        <form onsubmit="crearReservaHibrida(event)">
+          <div class="row">
+            <div>
+              <label>Espacio (Tabla: espacios)</label>
+              <select id="espacioSelect" required></select>
+            </div>
+            <div>
+              <label>Método de Pago (Tabla: pagos)</label>
+              <select id="metodoPago">
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
+                <option value="paypal">PayPal</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Fecha Inicio</label>
+              <input type="date" id="fechaInicio" required />
+            </div>
+            <div>
+              <label>Fecha Fin</label>
+              <input type="date" id="fechaFin" required />
+            </div>
+          </div>
+          <button type="submit" id="btnGuardarReserva">Guardar Reserva en Supabase + Log en Firebase</button>
+        </form>
+
+        <h3>2. Reservas Activas (CRUD: Read, Update, Delete)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Espacio</th>
+              <th>Fechas</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tablaReservas"></tbody>
+        </table>
+
+        <h3>3. Pagos Vinculados (Tabla: pagos)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Pago</th>
+              <th>ID Reserva</th>
+              <th>Monto</th>
+              <th>Método</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tablaPagos"></tbody>
+        </table>
+      </section>
+
+      <!-- MOTOR 2: FIREBASE CLOUD FIRESTORE -->
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h2>Firebase — Cloud Firestore (2 Colecciones)</h2>
+          <span class="badge badge-nosql">NoSQL Documental</span>
+        </div>
+
+        <h3 id="tituloPreferencias">1. Colección: preferencias_cliente</h3>
+        <form onsubmit="guardarPreferenciasFirestore(event)">
+          <div class="row">
+            <div>
+              <label>idioma (string)</label>
+              <select id="prefIdioma">
+                <option value="es">es</option>
+                <option value="en">en</option>
+              </select>
+            </div>
+            <div>
+              <label>comodidades.piso (map)</label>
+              <select id="prefPiso">
+                <option value="alto">alto</option>
+                <option value="medio">medio</option>
+                <option value="bajo">bajo</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>comodidades.almohadas (map)</label>
+              <input type="number" id="prefAlmohadas" value="2" min="0" max="6" />
+            </div>
+            <div>
+              <label>etiquetas (array)</label>
+              <input type="text" id="prefEtiquetas" value="tranquilo, wifi_rapido" />
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="submit" id="btnGuardarPref">Guardar / Actualizar en Firestore</button>
+            <button type="button" class="btn-del" onclick="eliminarPreferenciasFirestore()">Eliminar Doc</button>
+          </div>
+        </form>
+
+        <div class="json-box" id="jsonPreferencias">Cargando documento...</div>
+
+        <h3>2. Colección: historial_actividad (Tiempo Real)</h3>
+        <div id="listaLogs"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, deleteDoc,
+      collection, addDoc, getDocs, query, where
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const SUPABASE_URL = "https://uurdyvuvwwirsmocvvjp.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_nIuDYRfhRCpT8hJBoZ4RPA_yETU87Xo";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC2kKvku8M7t37vGwvtbaFyAkM17_1RRtw",
+      authDomain: "proyectofinal-7eb2d.firebaseapp.com",
+      projectId: "proyectofinal-7eb2d",
+      storageBucket: "proyectofinal-7eb2d.firebasestorage.app",
+      messagingSenderId: "829671016400",
+      appId: "1:829671016400:web:c2ad904038931ed421dbd5",
+      measurementId: "G-E3VL96RTKP"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const supabaseHeaders = {
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+      "Prefer": "return=representation"
+    };
+
+    let usuarioActivo = null;       // Quien inició sesión (Admin o Cliente)
+    let usuarioObjetivo = null;     // El usuario cuyos datos se están editando (si es Admin, puede elegir a cualquiera)
+    let todosLosUsuarios = [];
+    let espacios = [];
+    let reservasActuales = [];
+    let enProceso = false;
+
+    function esUsuarioAdmin() {
+      if (!usuarioActivo) return false;
+      const nombreRol = (usuarioActivo.roles?.nombre || "").toLowerCase();
+      return nombreRol === "admin" || usuarioActivo.rol_id === 1;
+    }
+
+    // =========================================================================
+    // AUTENTICACIÓN Y REGISTRO DE USUARIOS
+    // =========================================================================
+    window.cambiarModoAuth = function (modo) {
+      const esLogin = modo === "login";
+      document.getElementById("formLogin").classList.toggle("hidden", !esLogin);
+      document.getElementById("formRegistro").classList.toggle("hidden", esLogin);
+      document.getElementById("tabIngresar").classList.toggle("active", esLogin);
+      document.getElementById("tabRegistrar").classList.toggle("active", !esLogin);
+    };
+
+    window.procesarLogin = async function (e) {
+      e.preventDefault();
+      if (enProceso) return;
+      enProceso = true;
+      const btn = document.getElementById("btnLogin");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/usuarios?email=eq.${encodeURIComponent(email)}&select=id,nombre,email,rol_id,roles(nombre)`,
+          { headers: supabaseHeaders }
+        );
+        const data = await res.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+          notificar("Correo no encontrado. Crea una cuenta nueva o usa un correo registrado.");
+          return;
+        }
+
+        usuarioActivo = data[0];
+        usuarioObjetivo = data[0];
+        await entrarAlSistema();
+      } catch (err) {
+        console.error(err);
+        notificar("Error al iniciar sesión.");
+      } finally {
+        enProceso = false;
+        btn.disabled = false;
+        btn.textContent = "Entrar al Sistema";
+      }
+    };
+
+    window.procesarRegistro = async function (e) {
+      e.preventDefault();
+      if (enProceso) return;
+      enProceso = true;
+      const btn = document.getElementById("btnRegistro");
+      btn.disabled = true;
+      btn.textContent = "Creando cuenta...";
+
+      try {
+        const nombre = document.getElementById("regNombre").value.trim();
+        const email = document.getElementById("regEmail").value.trim().toLowerCase();
+        const telefono = document.getElementById("regTelefono").value.trim();
+
+        const resRoles = await fetch(`${SUPABASE_URL}/rest/v1/roles?select=id,nombre`, { headers: supabaseHeaders });
+        const listaRoles = await resRoles.json();
+        const rolCliente = listaRoles.find(r => r.nombre.toLowerCase() === "cliente") || listaRoles[listaRoles.length - 1];
+
+        const resInsert = await fetch(`${SUPABASE_URL}/rest/v1/usuarios`, {
+          method: "POST",
+          headers: supabaseHeaders,
+          body: JSON.stringify({
+            rol_id: rolCliente.id,
+            nombre,
+            email,
+            telefono
+          })
+        });
+
+        const creado = await resInsert.json();
+        if (!resInsert.ok || !Array.isArray(creado) || creado.length === 0) {
+          notificar("Ese correo ya está registrado o hubo un error al crear la cuenta.");
+          return;
+        }
+
+        usuarioActivo = { ...creado[0], roles: { nombre: rolCliente.nombre } };
+        usuarioObjetivo = usuarioActivo;
+
+        await setDoc(doc(db, "preferencias_cliente", usuarioActivo.id), {
+          usuario_id: usuarioActivo.id,
+          idioma: "es",
+          comodidades: { piso: "medio", almohadas: 2 },
+          etiquetas: ["nuevo_cliente"]
+        });
+
+        await registrarActividad("usuario_registrado", { estado: "activo", espacio: "N/A" });
+        notificar("Cuenta creada con rol Cliente.");
+        await entrarAlSistema();
+      } catch (err) {
+        console.error(err);
+        notificar("Error al registrar usuario.");
+      } finally {
+        enProceso = false;
+        btn.disabled = false;
+        btn.textContent = "Registrarme como Cliente";
+      }
+    };
+
+    async function entrarAlSistema() {
+      document.getElementById("vistaLogin").classList.add("hidden");
+      document.getElementById("vistaSistema").classList.remove("hidden");
+
+      const esAdmin = esUsuarioAdmin();
+      document.getElementById("rolActivoBadge").textContent = `Rol: ${esAdmin ? "Administrador" : "Cliente"}`;
+      document.getElementById("infoUsuarioHeader").textContent =
+        `Sesión activa: ${usuarioActivo.nombre} (${usuarioActivo.email})`;
+      document.getElementById("panelAdmin").classList.toggle("hidden", !esAdmin);
+
+      // Si es Administrador, cargar todos los usuarios para que elija a quién gestionar
+      if (esAdmin) {
+        const resUsers = await fetch(
+          `${SUPABASE_URL}/rest/v1/usuarios?select=id,nombre,email,rol_id,roles(nombre)`,
+          { headers: supabaseHeaders }
+        );
+        todosLosUsuarios = await resUsers.json();
+        const sel = document.getElementById("adminClienteSelect");
+        sel.innerHTML = todosLosUsuarios.map(u =>
+          `<option value="${u.id}">${u.nombre} (${u.email}) — [${u.roles?.nombre || 'cliente'}]</option>`
+        ).join("");
+
+        // Seleccionar por defecto un cliente si existe, o el primero de la lista
+        const primerCliente = todosLosUsuarios.find(u => (u.roles?.nombre || "").toLowerCase() === "cliente") || todosLosUsuarios[0];
+        if (primerCliente) {
+          sel.value = primerCliente.id;
+          usuarioObjetivo = primerCliente;
+        }
+      }
+
+      actualizarEtiquetasObjetivo();
+      await cargarTodo();
+    }
+
+    window.cambiarClienteObjetivo = async function () {
+      const idSeleccionado = document.getElementById("adminClienteSelect").value;
+      usuarioObjetivo = todosLosUsuarios.find(u => u.id === idSeleccionado) || usuarioActivo;
+      actualizarEtiquetasObjetivo();
+      await cargarTodo();
+    };
+
+    function actualizarEtiquetasObjetivo() {
+      document.getElementById("bannerUsuarioDestino").innerHTML =
+        `<strong>Operando sobre el cliente:</strong> ${usuarioObjetivo.nombre} (<code>${usuarioObjetivo.id}</code>)`;
+      document.getElementById("tituloPreferencias").textContent =
+        `1. Colección: preferencias_cliente (Doc ID = ${usuarioObjetivo.id})`;
+    }
+
+    window.cerrarSesion = function () {
+      usuarioActivo = null;
+      usuarioObjetivo = null;
+      document.getElementById("vistaSistema").classList.add("hidden");
+      document.getElementById("vistaLogin").classList.remove("hidden");
+      document.getElementById("loginPass").value = "";
+      notificar("Sesión cerrada.");
+    };
+
+    // =========================================================================
+    // OPERACIONES CRUD CON VALIDACIÓN ANTI-DUPLICADOS
+    // =========================================================================
+    window.crearEspacioAdmin = async function (e) {
+      e.preventDefault();
+      if (enProceso) return;
+
+      const codigo = document.getElementById("nuevoCodigo").value.trim().toUpperCase();
+      if (espacios.some(esp => esp.codigo.toUpperCase() === codigo)) {
+        notificar(`El espacio ${codigo} ya existe. Usa otro código.`);
+        return;
+      }
+
+      enProceso = true;
+      const btn = document.getElementById("btnCrearEspacio");
+      btn.disabled = true;
+
+      try {
+        const body = {
+          codigo,
+          nombre: document.getElementById("nuevoNombreEspacio").value.trim(),
+          capacidad: Number(document.getElementById("nuevaCapacidad").value),
+          precio_noche: Number(document.getElementById("nuevoPrecio").value),
+          estado: "disponible"
+        };
+
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/espacios`, {
+          method: "POST",
+          headers: supabaseHeaders,
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) {
+          notificar(`No se pudo crear ${codigo} (código duplicado o error en Supabase).`);
+          return;
+        }
+
+        await registrarActividad("espacio_creado", { estado: "disponible", espacio: codigo });
+        document.getElementById("nuevoCodigo").value = "";
+        document.getElementById("nuevoNombreEspacio").value = "";
+        notificar(`Espacio ${codigo} creado correctamente.`);
+        await cargarTodo();
+      } finally {
+        enProceso = false;
+        btn.disabled = false;
+      }
+    };
+
+    window.crearReservaHibrida = async function (e) {
+      e.preventDefault();
+      if (enProceso) return;
+
+      const espacioId = Number(document.getElementById("espacioSelect").value);
+      const espacio = espacios.find(x => x.id === espacioId);
+      const inicio = document.getElementById("fechaInicio").value;
+      const fin = document.getElementById("fechaFin").value;
+      const metodo = document.getElementById("metodoPago").value;
+
+      if (fin <= inicio) {
+        notificar("La fecha de fin debe ser posterior a la fecha de inicio.");
+        return;
+      }
+
+      const empalmada = reservasActuales.some(r =>
+        r.espacio_id === espacioId &&
+        r.estado !== "cancelada" &&
+        inicio < r.fecha_fin &&
+        fin > r.fecha_inicio
+      );
+      if (empalmada) {
+        notificar(`El espacio ${espacio.codigo} ya está reservado en esas fechas.`);
+        return;
+      }
+
+      enProceso = true;
+      const btn = document.getElementById("btnGuardarReserva");
+      btn.disabled = true;
+      btn.textContent = "Guardando...";
+
+      try {
+        const dias = Math.max(1, Math.round((new Date(fin) - new Date(inicio)) / 86400000));
+        const total = dias * Number(espacio.precio_noche);
+
+        const resReserva = await fetch(`${SUPABASE_URL}/rest/v1/reservas`, {
+          method: "POST",
+          headers: supabaseHeaders,
+          body: JSON.stringify({
+            usuario_id: usuarioObjetivo.id,
+            espacio_id: espacioId,
+            fecha_inicio: inicio,
+            fecha_fin: fin,
+            total,
+            estado: "confirmada"
+          })
+        });
+
+        if (!resReserva.ok) {
+          notificar("Error al guardar la reserva en Supabase.");
+          return;
+        }
+
+        const [reservaCreada] = await resReserva.json();
+
+        await fetch(`${SUPABASE_URL}/rest/v1/pagos`, {
+          method: "POST",
+          headers: supabaseHeaders,
+          body: JSON.stringify({
+            reserva_id: reservaCreada.id,
+            monto: total,
+            metodo_pago: metodo,
+            estado_pago: "completado"
+          })
+        });
+
+        await registrarActividad("reserva_creada", {
+          estado: "confirmada",
+          espacio: espacio.codigo
+        }, usuarioObjetivo.id);
+
+        notificar(`Reserva guardada para ${usuarioObjetivo.nombre}.`);
+        await cargarTodo();
+      } finally {
+        enProceso = false;
+        btn.disabled = false;
+        btn.textContent = "Guardar Reserva en Supabase + Log en Firebase";
+      }
+    };
+
+    window.actualizarEstadoReserva = async function (reservaId, nuevoEstado, codigoEspacio) {
+      if (enProceso) return;
+      enProceso = true;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/reservas?id=eq.${reservaId}`, {
+          method: "PATCH",
+          headers: supabaseHeaders,
+          body: JSON.stringify({ estado: nuevoEstado })
+        });
+        if (!res.ok) return;
+
+        await registrarActividad("reserva_actualizada", {
+          estado: nuevoEstado,
+          espacio: codigoEspacio
+        }, usuarioObjetivo.id);
+
+        notificar(`Reserva actualizada a "${nuevoEstado}".`);
+        await cargarTodo();
+      } finally {
+        enProceso = false;
+      }
+    };
+
+    window.eliminarReserva = async function (reservaId, codigoEspacio) {
+      if (enProceso) return;
+      enProceso = true;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/pagos?reserva_id=eq.${reservaId}`, {
+          method: "DELETE", headers: supabaseHeaders
+        });
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/reservas?id=eq.${reservaId}`, {
+          method: "DELETE", headers: supabaseHeaders
+        });
+        if (!res.ok) return;
+
+        await registrarActividad("reserva_eliminada", {
+          estado: "eliminada",
+          espacio: codigoEspacio
+        }, usuarioObjetivo.id);
+
+        notificar("Reserva eliminada.");
+        await cargarTodo();
+      } finally {
+        enProceso = false;
+      }
+    };
+
+    window.guardarPreferenciasFirestore = async function (e) {
+      e.preventDefault();
+      if (enProceso) return;
+      enProceso = true;
+      const btn = document.getElementById("btnGuardarPref");
+      btn.disabled = true;
+
+      try {
+        const docData = {
+          usuario_id: usuarioObjetivo.id,
+          idioma: document.getElementById("prefIdioma").value,
+          comodidades: {
+            piso: document.getElementById("prefPiso").value,
+            almohadas: Number(document.getElementById("prefAlmohadas").value)
+          },
+          etiquetas: document.getElementById("prefEtiquetas").value
+            .split(",").map(s => s.trim()).filter(Boolean)
+        };
+
+        await setDoc(doc(db, "preferencias_cliente", usuarioObjetivo.id), docData);
+        await registrarActividad("preferencias_actualizadas", {
+          estado: `guardado_por_${esUsuarioAdmin() ? 'admin' : 'cliente'}`,
+          espacio: "N/A"
+        }, usuarioObjetivo.id);
+
+        notificar(`Preferencias guardadas para ${usuarioObjetivo.nombre}.`);
+        await cargarFirestore();
+      } finally {
+        enProceso = false;
+        btn.disabled = false;
+      }
+    };
+
+    window.eliminarPreferenciasFirestore = async function () {
+      if (enProceso) return;
+      enProceso = true;
+      try {
+        await deleteDoc(doc(db, "preferencias_cliente", usuarioObjetivo.id));
+        await registrarActividad("preferencias_eliminadas", {
+          estado: `eliminado_por_${esUsuarioAdmin() ? 'admin' : 'cliente'}`,
+          espacio: "N/A"
+        }, usuarioObjetivo.id);
+        notificar(`Preferencias eliminadas para ${usuarioObjetivo.nombre}.`);
+        await cargarFirestore();
+      } finally {
+        enProceso = false;
+      }
+    };
+
+    async function registrarActividad(accion, detalle, idAfectado = usuarioActivo.id) {
+      await addDoc(collection(db, "historial_actividad"), {
+        usuario_id: idAfectado,
+        accion,
+        detalle
+      });
+    }
+
+    async function cargarSupabase() {
+      const resEsp = await fetch(`${SUPABASE_URL}/rest/v1/espacios?select=*`, { headers: supabaseHeaders });
+      const dataEsp = await resEsp.json();
+      espacios = Array.isArray(dataEsp) ? dataEsp : [];
+
+      document.getElementById("espacioSelect").innerHTML = espacios.map(e =>
+        `<option value="${e.id}">${e.codigo} - ${e.nombre} ($${e.precio_noche})</option>`
+      ).join("");
+
+      const esAdmin = esUsuarioAdmin();
+      const filtroUsuario = esAdmin ? "" : `&usuario_id=eq.${usuarioActivo.id}`;
+
+      const resRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/reservas?select=*,espacios(codigo)${filtroUsuario}`,
+        { headers: supabaseHeaders }
+      );
+      const dataRes = await resRes.json();
+      reservasActuales = Array.isArray(dataRes) ? dataRes : [];
+
+      document.getElementById("tablaReservas").innerHTML = reservasActuales.map(r => `
+        <tr>
+          <td>${String(r.id).slice(0, 8)}...</td>
+          <td>${r.espacios?.codigo || r.espacio_id}</td>
+          <td>${r.fecha_inicio} / ${r.fecha_fin}</td>
+          <td>$${r.total}</td>
+          <td>${r.estado}</td>
+          <td>
+            <button class="btn-sm btn-sec" onclick="actualizarEstadoReserva('${r.id}', 'cancelada', '${r.espacios?.codigo || ''}')">Cancelar</button>
+            <button class="btn-sm btn-del" onclick="eliminarReserva('${r.id}', '${r.espacios?.codigo || ''}')">Eliminar</button>
+          </td>
+        </tr>
+      `).join("");
+
+      const resPag = await fetch(`${SUPABASE_URL}/rest/v1/pagos?select=*`, { headers: supabaseHeaders });
+      const dataPag = await resPag.json();
+      const pagos = Array.isArray(dataPag) ? dataPag : [];
+      const idsReservasVisibles = new Set(reservasActuales.map(r => r.id));
+      const pagosFiltrados = esAdmin ? pagos : pagos.filter(p => idsReservasVisibles.has(p.reserva_id));
+
+      document.getElementById("tablaPagos").innerHTML = pagosFiltrados.map(p => `
+        <tr>
+          <td>${String(p.id).slice(0, 8)}...</td>
+          <td>${String(p.reserva_id).slice(0, 8)}...</td>
+          <td>$${p.monto}</td>
+          <td>${p.metodo_pago}</td>
+          <td>${p.estado_pago}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function cargarFirestore() {
+      const snapPref = await getDoc(doc(db, "preferencias_cliente", usuarioObjetivo.id));
+      if (snapPref.exists()) {
+        const d = snapPref.data();
+        document.getElementById("prefIdioma").value = d.idioma || "es";
+        document.getElementById("prefPiso").value = d.comodidades?.piso || "medio";
+        document.getElementById("prefAlmohadas").value = d.comodidades?.almohadas ?? 2;
+        document.getElementById("prefEtiquetas").value = Array.isArray(d.etiquetas) ? d.etiquetas.join(", ") : "";
+        document.getElementById("jsonPreferencias").textContent = JSON.stringify(d, null, 2);
+      } else {
+        document.getElementById("jsonPreferencias").textContent =
+          `Sin documento en preferencias_cliente para ${usuarioObjetivo.nombre} (${usuarioObjetivo.id}).`;
+      }
+
+      const esAdmin = esUsuarioAdmin();
+      const q = esAdmin
+        ? collection(db, "historial_actividad")
+        : query(collection(db, "historial_actividad"), where("usuario_id", "==", usuarioActivo.id));
+
+      const snapLogs = await getDocs(q);
+      const logs = [];
+      snapLogs.forEach(d => logs.push({ id: d.id, ...d.data() }));
+
+      document.getElementById("listaLogs").innerHTML = logs.map(l => `
+        <div class="log-item">
+          <strong>${l.accion}</strong> — espacio: ${l.detalle?.espacio || "N/A"} | estado: ${l.detalle?.estado || "N/A"}
+          <small>Doc ID: ${l.id} | usuario_id: ${l.usuario_id}</small>
+        </div>
+      `).join("") || "<p class='sub'>Sin registros en historial_actividad.</p>";
+    }
+
+    window.cargarTodo = async function () {
+      if (!usuarioActivo) return;
+      await cargarSupabase();
+      await cargarFirestore();
+    };
+
+    function notificar(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => (t.style.display = "none"), 3200);
+    }
+
+    document.getElementById("fechaInicio").value = "2026-12-01";
+    document.getElementById("fechaFin").value = "2026-12-03";
+  </script>
+</body>
+</html>
